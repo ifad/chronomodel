@@ -38,6 +38,10 @@ RSpec.describe ChronoModel do
       expected['animals']  = Animal::History  if defined?(Animal::History)
       expected['elements'] = Element::History if defined?(Element::History)
 
+      # timeline_spec
+      expected['employees'] = Employee::History if defined?(Employee::History)
+      expected['projects']  = Project::History  if defined?(Project::History)
+
       expect(history_models).to eq(expected)
     end
 
