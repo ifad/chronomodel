@@ -23,26 +23,25 @@ module ChronoModel
             timeline_associations
           end
 
-        models = []
-        models.push self if chrono?
-        models.concat(assocs.map { |a| a.klass.history })
+        # Each association is joined under its own alias, as two of them can
+        # use the same table, or the table of this model
+        join_aliases = Array.new(assocs.size) { |index| connection.quote_table_name("timeline_#{index}") }
+        fields = timeline_fields(join_aliases)
 
-        return [] if models.empty?
-
-        fields = models.inject([]) { |a, m| a.concat m.quoted_history_fields }
+        return [] if fields.empty?
 
         relation = except(:order)
                    .select("DISTINCT UNNEST(ARRAY[#{fields.join(',')}]) AS ts")
 
         if assocs.present?
-          assocs.each do |ass|
+          assocs.zip(join_aliases).each do |ass, join_alias|
             association_quoted_table_name = connection.quote_table_name(ass.table_name)
             # `join` first, then use `where`s
             relation =
               if ass.belongs_to?
-                relation.joins("LEFT JOIN #{association_quoted_table_name} ON #{association_quoted_table_name}.#{ass.association_primary_key} = #{quoted_table_name}.#{ass.association_foreign_key}")
+                relation.joins("LEFT JOIN #{association_quoted_table_name} AS #{join_alias} ON #{join_alias}.#{ass.association_primary_key} = #{quoted_table_name}.#{ass.association_foreign_key}")
               else
-                relation.joins("LEFT JOIN #{association_quoted_table_name} ON #{association_quoted_table_name}.#{ass.foreign_key} = #{quoted_table_name}.#{primary_key}")
+                relation.joins("LEFT JOIN #{association_quoted_table_name} AS #{join_alias} ON #{join_alias}.#{ass.foreign_key} = #{quoted_table_name}.#{primary_key}")
               end
           end
         end
@@ -110,6 +109,21 @@ module ChronoModel
 
           %w[lower upper].map! { |func| "#{func}(#{validity})" }
         end
+      end
+
+      private
+
+      # The bounds of the validity of this model, when temporal, and of each
+      # joined association, read from its alias
+      def timeline_fields(join_aliases)
+        fields = []
+        fields.concat(quoted_history_fields) if chrono?
+
+        join_aliases.each do |join_alias|
+          fields.push("lower(#{join_alias}.validity)", "upper(#{join_alias}.validity)")
+        end
+
+        fields
       end
     end
   end

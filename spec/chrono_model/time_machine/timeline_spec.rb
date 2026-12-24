@@ -3,6 +3,18 @@
 require 'spec_helper'
 require 'support/time_machine/structure'
 
+class Employee < ActiveRecord::Base
+  include ChronoModel::TimeMachine
+
+  has_many :reports, class_name: 'Employee', foreign_key: :manager_id
+  has_many :led_projects, class_name: 'Project', foreign_key: :leader_id
+  has_many :reviewed_projects, class_name: 'Project', foreign_key: :reviewer_id
+end
+
+class Project < ActiveRecord::Base
+  include ChronoModel::TimeMachine
+end
+
 RSpec.describe ChronoModel::TimeMachine do
   include ChronoTest::TimeMachine::Helpers
 
@@ -54,6 +66,35 @@ RSpec.describe ChronoModel::TimeMachine do
 
       it { expect(timeline.size).to eq $t.bar.ts.size }
       it { is_expected.to eq timestamps_from.call($t.bar) }
+    end
+
+    context 'with associations to the same table' do
+      adapter.create_table 'employees', temporal: true do |t|
+        t.string     :name
+        t.references :manager
+      end
+
+      adapter.create_table 'projects', temporal: true do |t|
+        t.string     :name
+        t.references :leader
+        t.references :reviewer
+      end
+
+      it 'reads each of two associations to one table' do
+        employee = Employee.create!(name: 'employee')
+        led_project = employee.led_projects.create!(name: 'led project')
+        reviewed_project = employee.reviewed_projects.create!(name: 'reviewed project')
+
+        expect(split.call(employee.timeline(with: %i[led_projects reviewed_projects])))
+          .to eq timestamps_from.call(employee, led_project, reviewed_project)
+      end
+
+      it 'reads an association to the table of the model itself' do
+        manager = Employee.create!(name: 'manager')
+        report = manager.reports.create!(name: 'report')
+
+        expect(split.call(manager.timeline(with: :reports))).to eq timestamps_from.call(manager, report)
+      end
     end
   end
 end
