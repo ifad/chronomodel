@@ -41,6 +41,8 @@ RSpec.describe ChronoModel do
       # timeline_spec
       expected['writers'] = Writer::History if defined?(Writer::History)
       expected['books']   = Book::History   if defined?(Book::History)
+      expected['employees'] = Employee::History if defined?(Employee::History)
+      expected['projects']  = Project::History  if defined?(Project::History)
 
       expect(history_models).to eq(expected)
     end
