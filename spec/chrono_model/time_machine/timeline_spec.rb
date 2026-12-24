@@ -3,6 +3,16 @@
 require 'spec_helper'
 require 'support/time_machine/structure'
 
+class Writer < ActiveRecord::Base
+  include ChronoModel::TimeMachine
+end
+
+class Book < ActiveRecord::Base
+  include ChronoModel::TimeMachine
+
+  belongs_to :author, class_name: 'Writer'
+end
+
 RSpec.describe ChronoModel::TimeMachine do
   include ChronoTest::TimeMachine::Helpers
 
@@ -47,6 +57,24 @@ RSpec.describe ChronoModel::TimeMachine do
 
       it { expect(timeline.size).to eq expected.size }
       it { is_expected.to eq expected }
+    end
+
+    context 'with a belongs_to whose foreign key is not named after its class' do
+      adapter.create_table 'writers', temporal: true do |t|
+        t.string :name
+      end
+
+      adapter.create_table 'books', temporal: true do |t|
+        t.string     :title
+        t.references :author
+      end
+
+      it 'joins the association on its foreign key' do
+        writer = Writer.create!(name: 'writer')
+        book = Book.create!(title: 'book', author: writer)
+
+        expect(split.call(book.timeline(with: :author))).to eq timestamps_from.call(book, writer)
+      end
     end
 
     context 'with non-temporal records using has_timeline :with' do
