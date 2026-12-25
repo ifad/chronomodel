@@ -11,6 +11,8 @@ class Book < ActiveRecord::Base
   include ChronoModel::TimeMachine
 
   belongs_to :author, class_name: 'Writer'
+
+  has_timeline with: :author
 end
 
 RSpec.describe ChronoModel::TimeMachine do
@@ -60,8 +62,10 @@ RSpec.describe ChronoModel::TimeMachine do
     end
 
     context 'with a belongs_to whose foreign key is not named after its class' do
+      # Two data columns: updates on single-column temporal tables fail.
       adapter.create_table 'writers', temporal: true do |t|
         t.string :name
+        t.string :email
       end
 
       adapter.create_table 'books', temporal: true do |t|
@@ -69,11 +73,22 @@ RSpec.describe ChronoModel::TimeMachine do
         t.references :author
       end
 
-      it 'joins the association on its foreign key' do
-        writer = Writer.create!(name: 'writer')
-        book = Book.create!(title: 'book', author: writer)
+      # Created first, so that its id is the id of the book: a join on the
+      # wrong column would pick up its history.
+      let!(:other) { Writer.create!(name: 'other') }
+      let!(:writer) { Writer.create!(name: 'writer') }
+      let!(:book) { Book.create!(title: 'book', author: writer) }
 
-        expect(split.call(book.timeline(with: :author))).to eq timestamps_from.call(book, writer)
+      before do
+        writer.update!(name: 'renamed writer')
+        other.update!(name: 'renamed other')
+      end
+
+      it 'joins the association on its foreign key' do
+        # The book's creation and the author's rename, which follows it.
+        expected = split.call([book.history.first.valid_from, writer.history.last.valid_from])
+
+        expect(split.call(book.timeline)).to eq expected
       end
     end
 
