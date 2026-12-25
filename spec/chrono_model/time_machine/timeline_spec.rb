@@ -32,6 +32,22 @@ RSpec.describe ChronoModel::TimeMachine do
       end
     end
 
+    context 'when the association changes after the last change of the record' do
+      let(:foo) { Foo.create!(name: 'foo') }
+      let(:bar) { Bar.create!(name: 'bar', foo: foo) }
+
+      # Do not leak records into the specs relying on the shared $t fixtures
+      after { [bar, foo].each { |record| record.destroy.history.delete_all } }
+
+      it 'includes the change of the association' do
+        bar.update!(name: 'new bar')
+        foo.update!(name: 'new foo')
+
+        # Every timestamp but the creation of foo, which precedes bar
+        expect(split.call(bar.timeline)).to eq timestamps_from.call(foo, bar).drop(1)
+      end
+    end
+
     context 'with records using has_timeline :with' do
       subject(:timeline) { split.call($t.bar.timeline) }
 

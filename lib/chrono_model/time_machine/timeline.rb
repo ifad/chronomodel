@@ -72,7 +72,8 @@ module ChronoModel
         if rid && !options[:with]
           sql <<
             if chrono?
-              %{ AND ts <@ (SELECT tsrange(min(lower(validity)), max(upper(validity)), '[]') FROM #{quoted_table_name} WHERE id = #{rid})}
+              # max() ignores the NULL upper bound of the current version
+              %{ AND ts <@ (SELECT tsrange(min(lower(validity)), CASE WHEN bool_or(upper_inf(validity)) THEN NULL ELSE max(upper(validity)) END, '[]') FROM #{quoted_table_name} WHERE id = #{rid})}
             else
               ' AND ts < NOW()'
             end
