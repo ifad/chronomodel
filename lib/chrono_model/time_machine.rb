@@ -167,12 +167,14 @@ module ChronoModel
       super
     end
 
-    # Returns the previous record in the history, or nil if this is the only
-    # recorded entry.
+    # Returns the previous record in the history, or nil if there is none. On
+    # records loaded with +as_of+, it is the one before the state at that time.
     #
     def pred(options = {})
       if self.class.timeline_associations.empty?
-        history.reverse_order.second
+        entries = history.reverse_order
+        entries = entries.where('lower(validity) <= ?', as_of_time) if historical?
+        entries.second
       else
         return nil unless (ts = pred_timestamp(options))
 
@@ -186,10 +188,13 @@ module ChronoModel
     # temporal associations.
     #
     def pred_timestamp(options = {})
-      if historical?
+      if historical? && (options[:before] || self.class.history?)
         options[:before] ||= as_of_time
         timeline(options.merge(limit: 1, reverse: true)).first
       else
+        # The first timestamp is the start of the state of this record. It can
+        # be as_of_time itself, which +before+ alone would exclude
+        options = options.merge(before: as_of_time + ChronoModel::VALIDITY_TSRANGE_PRECISION) if historical?
         timeline(options.merge(limit: 2, reverse: true)).second
       end
     end

@@ -43,6 +43,42 @@ RSpec.describe ChronoModel::TimeMachine do
       it { expect(pred.name).to eq 'bar' }
     end
 
+    context 'with records loaded with as_of, without an associated timeline' do
+      it 'returns the entry before the one valid at that time' do
+        expect($t.foo.as_of($t.foo.ts.second).pred).to eq $t.foo.history.first
+      end
+
+      it 'returns the entry before the one that starts at that time' do
+        expect($t.foo.as_of($t.foo.history.second.valid_from).pred).to eq $t.foo.history.first
+      end
+
+      it 'returns nil at the time of the first entry' do
+        expect($t.foo.as_of($t.foo.ts.first).pred).to be_nil
+      end
+    end
+
+    context 'with records loaded with as_of, with an associated timeline' do
+      it 'returns the previous state' do
+        expect($t.bar.as_of($t.bar.ts.second).pred.name).to eq 'bar'
+      end
+
+      it 'returns the previous state when only an association in has_timeline changed' do
+        pred = $t.bar.as_of($t.foo.ts.third).pred
+
+        expect(pred.name).to eq 'foo bar'
+        expect(pred.foo.name).to eq 'foo bar'
+      end
+
+      # Three updates of bar and one of foo
+      it 'moves backward at each call' do
+        expect($t.bar.as_of($t.bar.ts.last).pred.pred.pred.pred.name).to eq 'bar'
+      end
+
+      it 'returns nil at the time of the first state' do
+        expect($t.bar.as_of($t.bar.ts.first).pred).to be_nil
+      end
+    end
+
     context 'when no history is recorded' do
       subject { record.pred }
 
