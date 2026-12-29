@@ -72,6 +72,23 @@ RSpec.describe ChronoModel::TimeMachine do
 
       it { is_expected.to be_nil }
     end
+
+    context 'with the history entries of a model using has_timeline' do
+      subject { $t.bar.history.map(&:succ) }
+
+      # foo changes while the second entry of bar is valid
+      it { is_expected.to eq [*$t.bar.history.drop(1), nil] }
+    end
+
+    context 'with the last history entry of a deleted record using has_timeline' do
+      subject { record.history.last.succ }
+
+      let(:record) { Bar.create!(name: 'quuuux').destroy }
+
+      after { record.history.delete_all }
+
+      it { is_expected.to be_nil }
+    end
   end
 
   describe '#next' do
