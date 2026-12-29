@@ -70,6 +70,48 @@ RSpec.describe ChronoModel::TimeMachine do
         # Every timestamp but the creation of foo, which precedes bar
         expect(split.call(bar.timeline)).to eq timestamps_from.call(foo, bar).drop(1)
       end
+
+      it 'excludes the change of the association made after the record is deleted' do
+        bar.destroy
+        foo.update!(name: 'new foo')
+
+        expect(split.call(bar.timeline)).to eq timestamps_from.call(bar)
+      end
+    end
+
+    context 'when the record switches to another associated record' do
+      let!(:former_foo) { Foo.create!(name: 'former foo') }
+      let!(:new_foo) { Foo.create!(name: 'new foo') }
+      let!(:bar) { Bar.create!(name: 'bar', foo: former_foo) }
+
+      # Do not leak records into the specs relying on the shared $t fixtures
+      after { [bar, former_foo, new_foo].each { |record| record.destroy.history.delete_all } }
+
+      it 'excludes the changes of the former record made after the switch' do
+        bar.update!(foo: new_foo)
+        former_foo.update!(name: 'renamed former foo')
+        new_foo.update!(name: 'renamed new foo')
+
+        # The creation of bar and the switch, then the rename of the new record
+        expected = timestamps_from.call(bar) + split.call([new_foo.history.last.valid_from])
+
+        expect(split.call(bar.timeline)).to eq expected
+      end
+
+      it 'excludes the changes of the new record made before the switch' do
+        new_foo.update!(name: 'renamed new foo')
+        bar.update!(foo: new_foo)
+
+        expect(split.call(bar.timeline)).to eq timestamps_from.call(bar)
+      end
+
+      it 'includes the changes of the former record made before the switch' do
+        former_foo.update!(name: 'renamed former foo')
+        bar.update!(foo: new_foo)
+
+        # Every timestamp but the creation of former_foo, which precedes bar
+        expect(split.call(bar.timeline)).to eq timestamps_from.call(former_foo, bar).drop(1)
+      end
     end
 
     context 'with records using has_timeline :with' do
@@ -87,6 +129,10 @@ RSpec.describe ChronoModel::TimeMachine do
 
       it { expect(timeline.size).to eq expected.size }
       it { is_expected.to eq expected }
+
+      it 'excludes the changes made before the record existed also when the association is requested in options' do
+        expect(split.call($t.bar.timeline(with: :foo))).to eq expected
+      end
     end
 
     context 'with a belongs_to whose foreign key is not named after its class' do
