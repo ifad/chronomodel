@@ -176,16 +176,13 @@ module ChronoModel
       end
 
       # Returns the next history entry, or nil if this is the
-      # last one.
+      # last one. Changes to the associations in +has_timeline+
+      # do not create entries for this record.
       #
       def succ
         return if valid_to.nil?
 
-        if self.class.timeline_associations.empty?
-          self.class.where('id = ? AND lower(validity) = ?', rid, valid_to).first
-        else
-          super(id: rid, after: valid_to, table: self.class.superclass.quoted_table_name)
-        end
+        self.class.where('id = ? AND lower(validity) = ?', rid, valid_to).first
       end
       alias next succ
 
