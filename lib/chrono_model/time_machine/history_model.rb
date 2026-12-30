@@ -140,10 +140,11 @@ module ChronoModel
         hid
       end
 
-      # Referenced record ID.
+      # Referenced record ID. The primary key comes from the model, because the
+      # one of this class is `hid` inside +with_hid_pkey+.
       #
       def rid
-        attributes[self.class.primary_key]
+        attributes[self.class.superclass.primary_key]
       end
 
       def save(*)
