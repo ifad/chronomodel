@@ -167,12 +167,14 @@ module ChronoModel
       super
     end
 
-    # Returns the previous record in the history, or nil if this is the only
-    # recorded entry.
+    # Returns the previous record in the history, or nil if there is none. On
+    # records loaded with +as_of+, it is the one before the state at that time.
     #
     def pred(options = {})
       if self.class.timeline_associations.empty?
-        history.reverse_order.second
+        entries = history.reverse_order
+        entries = entries.where('lower(validity) <= ?', as_of_time) if historical?
+        entries.second
       else
         return nil unless (ts = pred_timestamp(options))
 
@@ -186,18 +188,33 @@ module ChronoModel
     # temporal associations.
     #
     def pred_timestamp(options = {})
-      if historical?
-        options[:before] ||= as_of_time
-        timeline(options.merge(limit: 1, reverse: true)).first
+      if historical? && (options[:before] || self.class.history?)
+        # The latest entry has no end: +compact+ drops the missing bound
+        timeline(options.merge(before: options[:before] || as_of_time, limit: 1, reverse: true).compact).first
       else
+        # The first timestamp is the start of the state of this record. It can
+        # be as_of_time itself, which +before+ alone would exclude
+        options = options.merge(before: as_of_time + ChronoModel::VALIDITY_TSRANGE_PRECISION) if historical?
         timeline(options.merge(limit: 2, reverse: true)).second
       end
     end
 
-    # This is a current record, so its next instance is always nil.
+    # Returns the record as of its next timestamp, or nil if this is a current
+    # record, if nothing changed afterwards or if the record was then deleted.
+    # Always returns nil on models without +has_timeline+.
     #
     def succ
-      nil
+      return if self.class.timeline_associations.empty?
+
+      ts = succ_timestamp
+      as_of(ts) if ts
+    end
+
+    # Returns the next timestamp in this record's timeline, or nil if this is a
+    # current record. Includes temporal associations.
+    #
+    def succ_timestamp
+      timeline(after: as_of_time, limit: 1).first if as_of_time
     end
 
     # Returns the current history version
