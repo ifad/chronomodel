@@ -16,11 +16,8 @@ module ChronoModel
       def chrono_tables_needing_upgrade
         tables = {}
 
-        on_temporal_schema { self.tables }.each do |table_name|
-          next unless is_chrono?(table_name)
-
-          metadata = chrono_metadata_for(table_name)
-          version = metadata['chronomodel']
+        chrono_tables_metadata.each do |table_name, comment|
+          version = MultiJson.load(comment || '{}')['chronomodel']
 
           if version.blank?
             tables[table_name] = { version: nil, priority: 'CRITICAL' }
@@ -30,6 +27,33 @@ module ChronoModel
         end
 
         tables
+      end
+
+      # Returns the name of each temporal table with the COMMENT of its public
+      # view. Same checks as +is_chrono?+ and +chrono_metadata_for+, but in one
+      # query for all tables, because this runs on each new connection.
+      #
+      # Skips names with dots or quotes: the upgrade writes names unquoted in
+      # its SQL, where these would not refer to the same table.
+      #
+      def chrono_tables_metadata
+        select_rows(<<~SQL.squish, 'ChronoModel metadata for temporal tables')
+          SELECT t.relname, obj_description(v.oid, 'pg_class')
+          FROM pg_class t
+          JOIN pg_namespace tn ON tn.oid = t.relnamespace
+          JOIN pg_class h ON h.relname = t.relname
+          JOIN pg_namespace hn ON hn.oid = h.relnamespace
+          LEFT JOIN pg_class v ON v.relname = t.relname
+            AND v.relkind IN ('r','v','m','p','f')
+            AND pg_table_is_visible(v.oid)
+          WHERE tn.nspname = #{quote(TEMPORAL_SCHEMA)}
+            AND hn.nspname = #{quote(HISTORY_SCHEMA)}
+            AND has_schema_privilege(tn.oid, 'USAGE')
+            AND has_schema_privilege(hn.oid, 'USAGE')
+            AND t.relkind IN ('r','p')
+            AND h.relkind IN ('r','v','m','p','f')
+            AND t.relname !~ '[".]'
+        SQL
       end
 
       # Emit a warning about tables needing an upgrade
