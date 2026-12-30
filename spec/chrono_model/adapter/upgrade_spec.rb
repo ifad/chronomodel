@@ -79,5 +79,16 @@ RSpec.describe ChronoModel::Adapter do
 
       it { is_expected.not_to have_key('test.table') }
     end
+
+    context 'when a table name is blank and its view has an invalid comment' do
+      before do
+        adapter.execute 'CREATE TABLE temporal." " (id integer)'
+        adapter.execute 'CREATE TABLE history." " (id integer)'
+        adapter.execute 'CREATE VIEW " " AS SELECT * FROM temporal." "'
+        adapter.execute %q(COMMENT ON VIEW " " IS 'not json')
+      end
+
+      it { is_expected.not_to have_key(' ') }
+    end
   end
 end

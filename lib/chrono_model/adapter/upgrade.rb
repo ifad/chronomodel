@@ -17,6 +17,8 @@ module ChronoModel
         tables = {}
 
         chrono_tables_metadata.each do |table_name, comment|
+          next if table_name.blank?
+
           version = MultiJson.load(comment || '{}')['chronomodel']
 
           if version.blank?
