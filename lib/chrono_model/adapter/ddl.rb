@@ -8,6 +8,20 @@ module ChronoModel
     module DDL
       private
 
+      # The catalog also lists the tables of schemas the role cannot use, hence
+      # the privilege check. +query_value+ bypasses the query cache. +squish+
+      # would also collapse whitespace inside the table name.
+      #
+      def chrono_tables_exist?(name)
+        query_value(<<~SQL, 'SCHEMA') == 2 # rubocop:disable Rails/SquishedSQLHeredocs
+          SELECT COUNT(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname IN ('#{TEMPORAL_SCHEMA}', '#{HISTORY_SCHEMA}')
+            AND has_schema_privilege(n.oid, 'USAGE')
+            AND c.relname = #{quote(name)}
+            AND c.relkind IN ('r', 'v', 'm', 'p', 'f')
+        SQL
+      end
+
       # Create the public view and its INSTEAD OF triggers
       #
       def chrono_public_view_ddl(table, options = nil)

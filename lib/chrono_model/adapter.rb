@@ -164,8 +164,8 @@ module ChronoModel
     # Returns true if the given name references a temporal table.
     #
     def is_chrono?(table)
-      on_temporal_schema { data_source_exists?(table) } &&
-        on_history_schema { data_source_exists?(table) }
+      schema, name = extract_schema_qualified_name(table)
+      schema ? data_source_exists?(table) : chrono_tables_exist?(name)
     end
 
     # Reads the Gem metadata from the COMMENT set on the given PostgreSQL
