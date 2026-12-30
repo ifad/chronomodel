@@ -6,6 +6,19 @@ require 'support/time_machine/structure'
 RSpec.describe ChronoModel::TimeMachine do
   include ChronoTest::TimeMachine::Helpers
 
+  describe '#pred_timestamp' do
+    it 'leaves the options of the caller alone' do
+      options = {}
+      $t.bar.history.second.pred_timestamp(options)
+
+      expect(options).to eq({})
+    end
+
+    it 'returns the latest timestamp on the latest history entry' do
+      expect($t.bar.history.last.pred_timestamp).to eq $t.bar.timeline(reverse: true, limit: 1).first
+    end
+  end
+
   describe '#pred' do
     context 'with the first history entry' do
       subject { $t.foo.history.first.pred }

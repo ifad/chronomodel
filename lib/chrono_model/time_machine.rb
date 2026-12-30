@@ -189,8 +189,8 @@ module ChronoModel
     #
     def pred_timestamp(options = {})
       if historical? && (options[:before] || self.class.history?)
-        options[:before] ||= as_of_time
-        timeline(options.merge(limit: 1, reverse: true)).first
+        # The latest entry has no end: +compact+ drops the missing bound
+        timeline(options.merge(before: options[:before] || as_of_time, limit: 1, reverse: true).compact).first
       else
         # The first timestamp is the start of the state of this record. It can
         # be as_of_time itself, which +before+ alone would exclude
