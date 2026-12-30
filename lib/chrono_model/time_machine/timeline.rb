@@ -68,14 +68,9 @@ module ChronoModel
           sql << " AND ts > '#{Conversions.time_to_utc_string(options[:after])}'"
         end
 
-        if rid && !options[:with]
-          sql <<
-            if chrono?
-              %{ AND ts <@ (SELECT tsrange(min(lower(validity)), max(upper(validity)), '[]') FROM #{quoted_table_name} WHERE id = #{rid})}
-            else
-              ' AND ts < NOW()'
-            end
-        end
+        # Only a non-temporal model needs this limit: the timestamps of a temporal
+        # one never fall outside its versions
+        sql << ' AND ts < NOW()' if rid && !options[:with] && !chrono?
 
         sql << " LIMIT #{options[:limit].to_i}" if options.key?(:limit)
 
@@ -114,13 +109,18 @@ module ChronoModel
       private
 
       # The bounds of the validity of this model, when temporal, and of each
-      # joined association, read from its alias
+      # joined association, read from its alias. When this model is temporal, an
+      # association counts only during the validity of the version it is joined to
       def timeline_fields(join_aliases)
+        temporal = chrono?
         fields = []
-        fields.concat(quoted_history_fields) if chrono?
+        fields.concat(quoted_history_fields) if temporal
 
         join_aliases.each do |join_alias|
-          fields.push("lower(#{join_alias}.validity)", "upper(#{join_alias}.validity)")
+          validity = "#{join_alias}.validity"
+          validity += " * #{quoted_table_name}.validity" if temporal
+
+          fields.push("lower(#{validity})", "upper(#{validity})")
         end
 
         fields

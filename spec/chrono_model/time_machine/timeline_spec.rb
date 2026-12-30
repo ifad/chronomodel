@@ -56,6 +56,88 @@ RSpec.describe ChronoModel::TimeMachine do
       end
     end
 
+    context 'when the association changes after the last change of the record' do
+      let(:foo) { Foo.create!(name: 'foo') }
+      let(:bar) { Bar.create!(name: 'bar', foo: foo) }
+
+      # Do not leak records into the specs relying on the shared $t fixtures
+      after { [bar, foo].each { |record| record.destroy.history.delete_all } }
+
+      it 'includes the change of the association' do
+        bar.update!(name: 'new bar')
+        foo.update!(name: 'new foo')
+
+        # Every timestamp but the creation of foo, which precedes bar
+        expect(split.call(bar.timeline)).to eq timestamps_from.call(foo, bar).drop(1)
+      end
+
+      it 'excludes the change of the association made after the record is deleted' do
+        bar.destroy
+        foo.update!(name: 'new foo')
+
+        expect(split.call(bar.timeline)).to eq timestamps_from.call(bar)
+      end
+    end
+
+    context 'when the record switches to another associated record' do
+      let!(:former_foo) { Foo.create!(name: 'former foo') }
+      let!(:new_foo) { Foo.create!(name: 'new foo') }
+      let!(:bar) { Bar.create!(name: 'bar', foo: former_foo) }
+
+      # Do not leak records into the specs relying on the shared $t fixtures
+      after { [bar, former_foo, new_foo].each { |record| record.destroy.history.delete_all } }
+
+      it 'excludes the changes of the former record made after the switch' do
+        bar.update!(foo: new_foo)
+        former_foo.update!(name: 'renamed former foo')
+        new_foo.update!(name: 'renamed new foo')
+
+        # The creation of bar and the switch, then the rename of the new record
+        expected = timestamps_from.call(bar) + split.call([new_foo.history.last.valid_from])
+
+        expect(split.call(bar.timeline)).to eq expected
+      end
+
+      it 'excludes the changes of the new record made before the switch' do
+        new_foo.update!(name: 'renamed new foo')
+        bar.update!(foo: new_foo)
+
+        expect(split.call(bar.timeline)).to eq timestamps_from.call(bar)
+      end
+
+      it 'lists only the changes of the referenced record after switching back' do
+        bar.update!(foo: new_foo)
+        former_foo.update!(name: 'renamed while not referenced')
+        bar.update!(foo: former_foo)
+        former_foo.update!(name: 'renamed again')
+        new_foo.update!(name: 'renamed new foo')
+
+        # The creation of bar and both switches, then the last rename
+        expected = timestamps_from.call(bar) + split.call([former_foo.history.last.valid_from])
+
+        expect(split.call(bar.timeline)).to eq expected
+      end
+
+      it 'follows the same rule on the history timeline without a record' do
+        bar.update!(foo: new_foo)
+        former_foo.update!(name: 'renamed former foo')
+        new_foo.update!(name: 'renamed new foo')
+
+        timeline = split.call(Bar.history.timeline)
+
+        expect(timeline).to include(split.call([new_foo.history.last.valid_from]).first)
+        expect(timeline).not_to include(split.call([former_foo.history.last.valid_from]).first)
+      end
+
+      it 'includes the changes of the former record made before the switch' do
+        former_foo.update!(name: 'renamed former foo')
+        bar.update!(foo: new_foo)
+
+        # Every timestamp but the creation of former_foo, which precedes bar
+        expect(split.call(bar.timeline)).to eq timestamps_from.call(former_foo, bar).drop(1)
+      end
+    end
+
     context 'with records using has_timeline :with' do
       subject(:timeline) { split.call($t.bar.timeline) }
 
@@ -71,6 +153,10 @@ RSpec.describe ChronoModel::TimeMachine do
 
       it { expect(timeline.size).to eq expected.size }
       it { is_expected.to eq expected }
+
+      it 'excludes the changes made before the record existed also when the association is requested in options' do
+        expect(split.call($t.bar.timeline(with: :foo))).to eq expected
+      end
     end
 
     context 'with a belongs_to whose foreign key is not named after its class' do
