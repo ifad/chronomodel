@@ -105,6 +105,30 @@ RSpec.describe ChronoModel::TimeMachine do
         expect(split.call(bar.timeline)).to eq timestamps_from.call(bar)
       end
 
+      it 'lists only the changes of the referenced record after switching back' do
+        bar.update!(foo: new_foo)
+        former_foo.update!(name: 'renamed while not referenced')
+        bar.update!(foo: former_foo)
+        former_foo.update!(name: 'renamed again')
+        new_foo.update!(name: 'renamed new foo')
+
+        # The creation of bar and both switches, then the last rename
+        expected = timestamps_from.call(bar) + split.call([former_foo.history.last.valid_from])
+
+        expect(split.call(bar.timeline)).to eq expected
+      end
+
+      it 'follows the same rule on the history timeline without a record' do
+        bar.update!(foo: new_foo)
+        former_foo.update!(name: 'renamed former foo')
+        new_foo.update!(name: 'renamed new foo')
+
+        timeline = split.call(Bar.history.timeline)
+
+        expect(timeline).to include(split.call([new_foo.history.last.valid_from]).first)
+        expect(timeline).not_to include(split.call([former_foo.history.last.valid_from]).first)
+      end
+
       it 'includes the changes of the former record made before the switch' do
         former_foo.update!(name: 'renamed former foo')
         bar.update!(foo: new_foo)
