@@ -52,6 +52,41 @@ RSpec.describe ChronoModel::TimeMachine do
 
       it { is_expected.to be_nil }
     end
+
+    context 'when the former associated record changes after a switch to another one' do
+      subject(:pred) { bar.pred }
+
+      let!(:former_foo) { Foo.create!(name: 'former foo') }
+      let!(:new_foo) { Foo.create!(name: 'new foo') }
+      let!(:bar) { Bar.create!(name: 'bar', foo: former_foo) }
+
+      before do
+        bar.update!(foo: new_foo)
+        former_foo.update!(name: 'renamed former foo')
+      end
+
+      # Do not leak records into the specs relying on the shared $t fixtures
+      after { [bar, former_foo, new_foo].each { |record| record.destroy.history.delete_all } }
+
+      it { expect(pred.foo_id).to eq former_foo.id }
+    end
+
+    context 'when the associated record is renamed after the last update of the record' do
+      subject(:pred) { bar.pred }
+
+      let(:foo) { Foo.create!(name: 'foo') }
+      let(:bar) { Bar.create!(name: 'bar', foo: foo) }
+
+      before do
+        bar.update!(name: 'new bar')
+        foo.update!(name: 'new foo')
+      end
+
+      # Do not leak records into the specs relying on the shared $t fixtures
+      after { [bar, foo].each { |record| record.destroy.history.delete_all } }
+
+      it { expect([pred.name, pred.foo.name]).to eq ['new bar', 'foo'] }
+    end
   end
 
   describe '#succ' do
