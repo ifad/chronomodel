@@ -366,9 +366,10 @@ given that usually database objects have creation and dropping scripts.
 You need a running PostgreSQL >= 9.4 instance. Create `spec/config.yml` with the
 connection authentication details (use `spec/config.yml.example` as template).
 
-You need to connect as  a database superuser, because specs need to create the
-`btree_gist` extension.
-The role in `spec/config.yml` must be a `SUPERUSER`: `CREATEDB` is not enough.
+Besides creating the database, the specs create a role and switch to it to test
+the `USAGE` checks. The role in `spec/config.yml` needs `CREATEDB`, `CREATEROLE`
+and the right to `SET ROLE` to the new role; a `SUPERUSER` has all of them and
+is the simplest choice.
 
 To run the full test suite, use
 
