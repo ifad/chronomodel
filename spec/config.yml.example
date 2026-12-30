@@ -1,4 +1,4 @@
-# CREATE ROLE chronomodel LOGIN ENCRYPTED PASSWORD 'chronomodel' CREATEDB;
+# CREATE ROLE chronomodel LOGIN ENCRYPTED PASSWORD 'chronomodel' SUPERUSER;
 #
 adapter:  chronomodel
 host: localhost

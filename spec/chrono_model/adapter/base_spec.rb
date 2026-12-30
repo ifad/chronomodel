@@ -142,10 +142,57 @@ RSpec.describe ChronoModel::Adapter do
       include_context 'with temporal tables'
 
       it { is_expected.to be true }
+
+      it 'accepts qualified names' do
+        expect(adapter.is_chrono?("temporal.#{table}")).to be true
+        expect(adapter.is_chrono?("history.#{table}")).to be true
+        expect(adapter.is_chrono?('history.missing')).to be false
+      end
+
+      it 'runs a single query' do
+        queries = []
+        callback = ->(*, payload) { queries << payload[:sql] }
+
+        ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { is_chrono? }
+
+        expect(queries).to contain_exactly(start_with('SELECT'))
+      end
     end
 
     context 'with plain tables' do
       include_context 'with plain tables'
+
+      it { is_expected.to be false }
+    end
+
+    context 'with names that are not tables' do
+      include_context 'with temporal tables'
+
+      it 'returns false for names made of dots or quotes' do
+        expect(adapter.is_chrono?('.')).to be false
+        expect(adapter.is_chrono?('..')).to be false
+        expect(adapter.is_chrono?('"')).to be false
+      end
+
+      it 'returns false for blank names' do
+        expect(adapter.is_chrono?('')).to be false
+        expect(adapter.is_chrono?(nil)).to be false
+      end
+    end
+
+    context 'without USAGE on the history schema' do
+      include_context 'with temporal tables'
+
+      before do
+        adapter.execute 'BEGIN'
+        adapter.execute 'CREATE ROLE chronomodel_no_usage'
+        adapter.execute 'GRANT USAGE ON SCHEMA temporal TO chronomodel_no_usage'
+        adapter.execute 'SET LOCAL ROLE chronomodel_no_usage'
+      end
+
+      after do
+        adapter.execute 'ROLLBACK'
+      end
 
       it { is_expected.to be false }
     end

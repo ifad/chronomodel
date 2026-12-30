@@ -368,6 +368,7 @@ connection authentication details (use `spec/config.yml.example` as template).
 
 You need to connect as  a database superuser, because specs need to create the
 `btree_gist` extension.
+The role in `spec/config.yml` must be a `SUPERUSER`: `CREATEDB` is not enough.
 
 To run the full test suite, use
 
