@@ -165,7 +165,7 @@ module ChronoModel
     #
     def is_chrono?(table)
       schema, name = extract_schema_qualified_name(table)
-      schema ? data_source_exists?(table) : chrono_tables_exist?(name)
+      schema ? data_source_exists?(table) : table.present? && chrono_tables_exist?(name)
     end
 
     # Reads the Gem metadata from the COMMENT set on the given PostgreSQL
