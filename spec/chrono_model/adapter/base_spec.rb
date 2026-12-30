@@ -180,6 +180,24 @@ RSpec.describe ChronoModel::Adapter do
       end
     end
 
+    context 'with tables named with a space' do
+      before do
+        adapter.execute 'BEGIN'
+        adapter.execute 'CREATE TABLE temporal." " (id integer)'
+        adapter.execute 'CREATE TABLE history." " (id integer)'
+        adapter.execute 'CREATE VIEW " " AS SELECT * FROM temporal." "'
+      end
+
+      after do
+        adapter.execute 'ROLLBACK'
+      end
+
+      it 'returns true only for the quoted name' do
+        expect(adapter.is_chrono?(' ')).to be false
+        expect(adapter.is_chrono?('" "')).to be true
+      end
+    end
+
     context 'without USAGE on the history schema' do
       include_context 'with temporal tables'
 
