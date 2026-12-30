@@ -101,6 +101,22 @@ RSpec.describe ChronoModel::TimeMachine do
     end
   end
 
+  describe '#rid' do
+    let(:rows) { $t.foo.history.map { |foo| [foo.attributes['id'], foo.pred, foo.succ] } }
+
+    describe 'inside .find_each' do
+      subject { $t.foo.history.find_each.map { |foo| [foo.rid, foo.pred, foo.succ] } }
+
+      it { is_expected.to eq rows }
+    end
+
+    describe 'inside .find_in_batches' do
+      subject { $t.foo.history.find_in_batches.flat_map { |foos| foos.map { |foo| [foo.rid, foo.pred, foo.succ] } } }
+
+      it { is_expected.to eq rows }
+    end
+  end
+
   describe '#current_version' do
     describe 'on plain records' do
       subject { $t.foo.current_version }
