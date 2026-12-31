@@ -19,7 +19,7 @@ module ChronoModel
         chrono_tables_metadata.each do |table_name, comment|
           next if table_name.blank?
 
-          version = MultiJson.load(comment || '{}')['chronomodel']
+          version = chrono_version_from(comment)
 
           if version.blank?
             tables[table_name] = { version: nil, priority: 'CRITICAL' }
@@ -29,6 +29,16 @@ module ChronoModel
         end
 
         tables
+      end
+
+      # Returns the version in the given view COMMENT, or +nil+ when the comment
+      # is missing or is not a JSON object.
+      #
+      def chrono_version_from(comment)
+        metadata = MultiJson.load(comment || '{}')
+        metadata['chronomodel'] if metadata.is_a?(Hash)
+      rescue MultiJson::ParseError
+        nil
       end
 
       # Returns the name of each temporal table with the COMMENT of its public
@@ -80,6 +90,16 @@ module ChronoModel
         transaction do
           chrono_tables_needing_upgrade.each do |table_name, desc|
             if desc[:version].blank?
+              # Rebuilding a current table without its metadata would lose its journal options.
+              if column_exists?("#{HISTORY_SCHEMA}.#{table_name}", :validity)
+                logger.warn <<~MSG.squish
+                  ChronoModel: Skipping #{table_name}: its structure is current, but its view has no readable metadata.
+                  To fix it, run `change_table :#{table_name}, temporal: true, journal: [...]` with the original options.
+                  If the view comment is not a JSON object, first run `COMMENT ON VIEW #{table_name} IS NULL`.
+                MSG
+                next
+              end
+
               logger.info "ChronoModel: Upgrading legacy PG 9.0 table #{table_name} to #{VERSION}"
               chrono_upgrade_from_postgres_v90(table_name)
               logger.info "ChronoModel: legacy #{table_name} upgrade complete"

@@ -71,6 +71,14 @@ RSpec.describe ChronoModel::Adapter do
       end
     end
 
+    ['not json', '"chronomodel"', 'null'].each do |comment|
+      context "when the view comment is #{comment}" do
+        before { adapter.execute "COMMENT ON VIEW #{table} IS '#{comment}'" }
+
+        it { is_expected.to include(table => { version: nil, priority: 'CRITICAL' }) }
+      end
+    end
+
     context 'when a table name has a dot' do
       before do
         adapter.execute 'CREATE TABLE temporal."test.table" (id integer)'
@@ -89,6 +97,50 @@ RSpec.describe ChronoModel::Adapter do
       end
 
       it { is_expected.not_to have_key(' ') }
+    end
+  end
+
+  describe '.chrono_upgrade!' do
+    let(:outdated_table) { 'outdated_table' }
+
+    before do
+      adapter.create_table(table, temporal: true, journal: %w[foo], &columns)
+      adapter.create_table(outdated_table, temporal: true, &columns)
+      adapter.chrono_metadata_set(outdated_table, chronomodel: '0.0.1')
+      allow(adapter.logger).to receive(:warn)
+    end
+
+    after do
+      adapter.drop_table table
+      adapter.drop_table outdated_table
+    end
+
+    ['NULL', "'not json'"].each do |comment|
+      context "when the view comment of a current table is #{comment}" do
+        before { adapter.execute "COMMENT ON VIEW #{table} IS #{comment}" }
+
+        it 'skips the table with a warning and upgrades the others' do
+          adapter.chrono_upgrade!
+
+          expect(adapter.chrono_metadata_for(outdated_table)).to include('chronomodel' => ChronoModel::VERSION)
+          expect(table).to have_function_source("chronomodel_#{table}_update", /_old := row\(OLD\."foo"\);/)
+          expect(adapter.logger).to have_received(:warn).with(include("change_table :#{table}, temporal: true"))
+        end
+      end
+    end
+
+    context 'when a table has no metadata and no validity column' do
+      before do
+        adapter.execute "COMMENT ON VIEW #{table} IS NULL"
+        adapter.execute "ALTER TABLE history.#{table} DROP COLUMN validity"
+        allow(adapter).to receive(:chrono_upgrade_from_postgres_v90)
+      end
+
+      it 'upgrades it as a legacy table' do
+        adapter.chrono_upgrade!
+
+        expect(adapter).to have_received(:chrono_upgrade_from_postgres_v90).with(table)
+      end
     end
   end
 end
