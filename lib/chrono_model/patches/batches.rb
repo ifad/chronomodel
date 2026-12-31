@@ -16,6 +16,8 @@ module ChronoModel
     #   insufficient due to a new conditional branch using `enum_for`.
     # - This approach prevents specifying 'id' as a cursor for historical models.
     #   If 'id' is needed, it must be handled separately.
+    # - `with_hid_pkey` is called on `klass` because a relation delegates it
+    #   inside `scoping`, which would filter the queries made by the block.
     #
     # See: ifad/chronomodel#321 for more context
     module Batches
@@ -24,7 +26,7 @@ module ChronoModel
 
         options[:cursor] = 'hid' if options[:cursor] == 'id'
 
-        with_hid_pkey { super }
+        klass.with_hid_pkey { super }
       end
 
       def find_in_batches(**options)
@@ -32,7 +34,7 @@ module ChronoModel
 
         options[:cursor] = 'hid' if options[:cursor] == 'id'
 
-        with_hid_pkey { super }
+        klass.with_hid_pkey { super }
       end
 
       def in_batches(**options)
@@ -40,7 +42,7 @@ module ChronoModel
 
         options[:cursor] = 'hid' if options[:cursor] == 'id'
 
-        with_hid_pkey { super }
+        klass.with_hid_pkey { super }
       end
     end
   end

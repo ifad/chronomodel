@@ -41,7 +41,7 @@ module ChronoModel
               if ass.belongs_to?
                 relation.joins("LEFT JOIN #{association_quoted_table_name} AS #{join_alias} ON #{join_alias}.#{ass.association_primary_key} = #{quoted_table_name}.#{ass.foreign_key}")
               else
-                relation.joins("LEFT JOIN #{association_quoted_table_name} AS #{join_alias} ON #{join_alias}.#{ass.foreign_key} = #{quoted_table_name}.#{primary_key}")
+                relation.joins("LEFT JOIN #{association_quoted_table_name} AS #{join_alias} ON #{join_alias}.#{ass.foreign_key} = #{quoted_table_name}.#{timeline_primary_key}")
               end
           end
         end
@@ -107,6 +107,11 @@ module ChronoModel
       end
 
       private
+
+      # The primary key of a history model is `hid` inside +with_hid_pkey+
+      def timeline_primary_key
+        try(:history?) ? superclass.primary_key : primary_key
+      end
 
       # The bounds of the validity of this model, when temporal, and of each
       # joined association, read from its alias. When this model is temporal, an
