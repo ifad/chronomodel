@@ -120,7 +120,7 @@ RSpec.describe ChronoModel::Adapter do
         before { adapter.execute "COMMENT ON VIEW #{table} IS #{comment}" }
 
         it 'skips the table with a warning and upgrades the others' do
-          adapter.chrono_upgrade!
+          expect { adapter.chrono_upgrade! }.to output(/Skipping #{table}/).to_stderr
 
           expect(adapter.chrono_metadata_for(outdated_table)).to include('chronomodel' => ChronoModel::VERSION)
           expect(table).to have_function_source("chronomodel_#{table}_update", /_old := row\(OLD\."foo"\);/)
@@ -133,13 +133,13 @@ RSpec.describe ChronoModel::Adapter do
       before { adapter.execute "DROP VIEW #{table}" }
 
       it 'names the CREATE VIEW fix' do
-        adapter.chrono_upgrade!
+        expect { adapter.chrono_upgrade! }.to output(/Skipping #{table}/).to_stderr
 
         expect(adapter.logger).to have_received(:warn).with(include("CREATE VIEW #{table} AS SELECT * FROM ONLY temporal.#{table}"))
       end
 
       it 'upgrades the other tables and leaves the view absent' do
-        adapter.chrono_upgrade!
+        expect { adapter.chrono_upgrade! }.to output(/Skipping #{table}/).to_stderr
 
         expect(adapter.chrono_metadata_for(outdated_table)).to include('chronomodel' => ChronoModel::VERSION)
         expect(adapter.data_source_exists?(table)).to be(false)
