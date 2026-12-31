@@ -92,9 +92,11 @@ module ChronoModel
             if desc[:version].blank?
               # Rebuilding a current table without its metadata would lose its journal options.
               if column_exists?("#{HISTORY_SCHEMA}.#{table_name}", :validity)
-                logger.warn "ChronoModel: Skipping #{table_name}: its structure is current, but its view has no readable metadata. " \
-                            "To fix it, run `change_table :#{table_name}, temporal: true, journal: [...]` with the original options. " \
-                            "If the view comment is not a JSON object, first run `COMMENT ON VIEW #{table_name} IS NULL`."
+                logger.warn <<~MSG.squish
+                  ChronoModel: Skipping #{table_name}: its structure is current, but its view has no readable metadata.
+                  To fix it, run `change_table :#{table_name}, temporal: true, journal: [...]` with the original options.
+                  If the view comment is not a JSON object, first run `COMMENT ON VIEW #{table_name} IS NULL`.
+                MSG
                 next
               end
 
