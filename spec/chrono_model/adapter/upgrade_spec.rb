@@ -129,6 +129,16 @@ RSpec.describe ChronoModel::Adapter do
       end
     end
 
+    context 'when the view of a current table was dropped' do
+      before { adapter.execute "DROP VIEW #{table}" }
+
+      it 'names the CREATE VIEW fix' do
+        adapter.chrono_upgrade!
+
+        expect(adapter.logger).to have_received(:warn).with(include("CREATE VIEW #{table} AS SELECT * FROM ONLY temporal.#{table}"))
+      end
+    end
+
     context 'when a table has no metadata and no validity column' do
       before do
         adapter.execute "COMMENT ON VIEW #{table} IS NULL"
