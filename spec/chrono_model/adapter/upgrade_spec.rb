@@ -71,7 +71,7 @@ RSpec.describe ChronoModel::Adapter do
       end
     end
 
-    ['not json', '"chronomodel"', 'null'].each do |comment|
+    ['not json', '"chronomodel"', 'null', '', '   ', '5'].each do |comment|
       context "when the view comment is #{comment}" do
         before { adapter.execute "COMMENT ON VIEW #{table} IS '#{comment}'" }
 
@@ -136,6 +136,13 @@ RSpec.describe ChronoModel::Adapter do
         adapter.chrono_upgrade!
 
         expect(adapter.logger).to have_received(:warn).with(include("CREATE VIEW #{table} AS SELECT * FROM ONLY temporal.#{table}"))
+      end
+
+      it 'upgrades the other tables and leaves the view absent' do
+        adapter.chrono_upgrade!
+
+        expect(adapter.chrono_metadata_for(outdated_table)).to include('chronomodel' => ChronoModel::VERSION)
+        expect(adapter.data_source_exists?(table)).to be(false)
       end
     end
 
