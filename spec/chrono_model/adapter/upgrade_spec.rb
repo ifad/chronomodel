@@ -129,6 +129,14 @@ RSpec.describe ChronoModel::Adapter do
       end
     end
 
+    context 'when the view of a current table has no comment' do
+      before { adapter.execute "COMMENT ON VIEW #{table} IS NULL" }
+
+      it 'prints the skip to stderr' do
+        expect { adapter.chrono_upgrade! }.to output(/Skipping #{table}/).to_stderr
+      end
+    end
+
     context 'when the view of a current table was dropped' do
       before { adapter.execute "DROP VIEW #{table}" }
 
