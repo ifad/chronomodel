@@ -367,9 +367,10 @@ You need a running PostgreSQL >= 9.4 instance. Create `spec/config.yml` with the
 connection authentication details (use `spec/config.yml.example` as template).
 
 Besides creating the database, the specs create a role and switch to it to test
-the `USAGE` checks. The role in `spec/config.yml` needs `CREATEDB`, `CREATEROLE`
-and the right to `SET ROLE` to the new role; a `SUPERUSER` has all of them and
-is the simplest choice.
+the `USAGE` checks. The role in `spec/config.yml` must be a `SUPERUSER`: the
+specs create the `btree_gist` extension, which needs a superuser before
+PostgreSQL 13, and the role for the `USAGE` checks is created inside the specs,
+so it cannot be granted in advance.
 
 To run the full test suite, use
 
